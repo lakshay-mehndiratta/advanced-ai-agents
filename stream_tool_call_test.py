@@ -23,6 +23,8 @@ stream = client.chat.completions.create(
     stream = True,
 )
 
+print("🤖 Assistant: ", end="", flush=True)
+
 calls = {} # index -> tool call object
 
 for chunk in stream:
@@ -31,18 +33,18 @@ for chunk in stream:
 
     delta = chunk.choices[0].delta
 
-    for tool_call in (delta.tool_calls or []):
+    for tc in (delta.tool_calls or []):
         obj = calls.setdefault(
-            tool_call.index, 
+            tc.index, 
             SimpleNamespace(id = None, function = SimpleNamespace(name = "", arguments = ""))
         )
 
-        if tool_call.id:
-            obj.id = tool_call.id
-        if tool_call.function and tool_call.function.name:
-            obj.function.name += tool_call.function.name
-        if tool_call.function and tool_call.function.arguments:
-            obj.function.arguments += tool_call.function.arguments
+        if tc.id:
+            obj.id = tc.id
+        if tc.function and tc.function.name:
+            obj.function.name += tc.function.name
+        if tc.function and tc.function.arguments:
+            obj.function.arguments += tc.function.arguments
 
 calls_list = []
 for key in sorted(calls):

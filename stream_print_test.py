@@ -18,11 +18,16 @@ stream = client.chat.completions.create(
     stream = True,
 )
 
+label_printed = False
 for chunk in stream:
     if not chunk.choices:
         continue
 
     piece = chunk.choices[0].delta.content
+
+    if not label_printed and piece:
+        print("🤖 Assistant: ", end="", flush=True)
+        label_printed = True
 
     if piece:
         print(piece, end="", flush=True)
