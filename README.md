@@ -13,9 +13,12 @@ A command-line AI assistant powered by an LLM with function/tool calling capabil
 **Features:**
 - Interactive command-line conversation.
 - Maintains conversation history using message roles.
+- Streams the assistant's response token-by-token as it is generated.
+- Streams and incrementally assembles tool calls from the LLM response.
 - LLM-powered tool selection.
 - Executes Python functions based on LLM tool calls.
 - Returns tool execution results to the LLM to generate responses.
+- Supports multi-step tool-calling loops with a configurable maximum step limit.
 - Retrieves the current date and time through a custom tool.
 - Fetches current weather information for a specified city.
 - Searches the web for relevant information using the Tavily API.
@@ -34,6 +37,7 @@ A command-line AI assistant powered by an LLM with function/tool calling capabil
 - OpenAI Python SDK
 - OpenAI-compatible LLM API
 - Function Calling / Tool Calling
+- Streaming Responses
 - Tavily API
 - Requests
 - python-dotenv
@@ -107,8 +111,3 @@ This project will evolve as I explore more advanced AI and agentic AI concepts t
 - [x] Current date and time tool
 - [x] Current weather tool
 - [x] Web search tool
-- [ ] Advanced tool execution workflows
-- [ ] Multi-step agentic workflows
-- [ ] Personal AI agents
-
-*More implementations will be added as I progress.*
