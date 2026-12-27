@@ -116,24 +116,45 @@ def test(user_query, chunks, top_k = 3):
 
 # load the documents from the vector store file
 def load_vector_store():
-    with open(VECTOR_STORE_FILE, "r", encoding = "utf-8") as f:
-        return json.load(f)
+    with open(VECTOR_STORE_FILE, "r", encoding="utf-8") as f:
+        data = json.load(f)
+
+    if data["embed_model_used"] != EMBED_MODEL:
+        print("Embedding model mismatch! Regenerating embeddings.")
+        return None
+
+    return data["chunks"]
 
 def save_vector_store(chunks):
+    data = {
+        "embed_model_used" : EMBED_MODEL,
+        "chunks" : chunks
+    }
+
     with open(VECTOR_STORE_FILE, "w", encoding = "utf-8") as f:
-        json.dump(chunks, f, ensure_ascii = False, indent = 4)
+        json.dump(data, f, ensure_ascii = False, indent = 4)
 
 # Testing starts
 chunks = []
 
 if os.path.exists(VECTOR_STORE_FILE):
     chunks = load_vector_store()
-    print(f"Loaded {len(chunks)} chunks from the vector store file {VECTOR_STORE_FILE}.")
+
+    if chunks is not None:
+        print(f"Loaded {len(chunks)} chunks from the vector store file {VECTOR_STORE_FILE}.")
+    else:
+        chunks = create_chunks()
+        chunks = get_embedding(chunks)
+        save_vector_store(chunks)
+
+        print("Regenerated embeddings and updated the vector store.")
+
 else:
     chunks = create_chunks()
     chunks = get_embedding(chunks)
     save_vector_store(chunks)
-    print(f"Created and embedded {len(chunks)} chunks from the knowledge base and saved to {VECTOR_STORE_FILE}.")
+
+    print(f"Created and embedded {len(chunks)} chunks and saved to {VECTOR_STORE_FILE}.")
 
 user_query = "What are the benefits of Maternity Leave?"
 test(user_query, chunks, 3)
