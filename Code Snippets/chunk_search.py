@@ -35,6 +35,9 @@ def cosine_similarity(A, B):
     norm_a = numpy.linalg.norm(A)
     norm_b = numpy.linalg.norm(B)
 
+    if norm_a == 0 or norm_b == 0:
+        return 0.0
+
     return dot_product / (norm_a * norm_b)
 
 # load the documents from the knowledge base folder
