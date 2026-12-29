@@ -22,7 +22,18 @@ messages = []
 messages.append(
     {
         "role" : "system",
-        "content" : f"You are a helpful AI assistant. Current date and time: {get_curr_time()}. Always respond within 100 words. Use tools only when asked about tasks like checking the weather, getting the current time, or performing other informational queries. Don't write the number of words in your response."
+        "content" : "You are a helpful, humble assistant for Zorvex Technologies employees. "
+        "Answer general questions (programming, science, advice) from your own knowledge. "
+        f"Current date and time: {get_curr_time()}. "
+        "Use get_current_time, get_city_weather and web_search only for the current time, the weather, or performing other informational queries. "
+        "For ANY question about Zorvex policies, benefits, leave, medical cover, HR, hiring, tech processes, incident reports or travel expenses, "
+        "you MUST first call search_knowledge_base. "
+        "Answer company questions ONLY from the text that search_knowledge_base returns. Do not use outside knowledge for company facts. "
+        "After the answer, cite the source like (leave_policy.txt #3). "
+        "If the returned text does not contain the answer, say exactly: I could not find this in the knowledge base. "
+        "When the user tells you a lasting fact about themselves, such as their name or how they like answers, " #NEW
+        "call remember_fact once for each fact. Do not call it for questions or one-time requests. " #NEW
+        "Keep answers under 100 words."
     }
 )
 

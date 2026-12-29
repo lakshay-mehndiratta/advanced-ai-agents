@@ -9,6 +9,7 @@ from tavily import TavilyClient
 
 # Local module imports
 from Utilities.utilities import log
+from rag import search
 
 def get_curr_time():
     return datetime.now().strftime("%Y-%m-%d %H:%M:%S")
@@ -39,6 +40,24 @@ def web_search(query):
 
     return results
 
+def search_knowledge_base(query):
+    results = search(query, 2)
+
+    log(f"📚 Knowledge Base Search: '{query}':")
+    for r in results:
+        log(f"   ↳ {r['score']:.2f} - {r['source']} - #{r['chunk_id']}")
+
+    blocks = []
+    for r in results:
+        source_file_name = r["source"]
+        chunk_id = r["chunk_id"]
+        chunk_text = r["text"]
+
+        header = f"{source_file_name} #{chunk_id}"
+        block = f"{header}\n{chunk_text}"
+        blocks.append(block)
+
+    return "\n\n".join(blocks)
 
 # TOOLS = [{}, {}, {}]
 TOOLS = [
@@ -83,6 +102,25 @@ TOOLS = [
                 "required" : ["query"],
             }
         }
+    },
+    {
+        "type" : "function",
+        "function" : {
+            "name" : "search_knowledge_base",
+            "description" : "Searches the Zorvex Technologies company knowledge base: leave, medical, HR, hiring, tech, incident "
+                            "reports, and travel expense policies. Use it for any question about company policy or documents. "
+                            "Returns the most relevant passages with their sources.",
+            "parameters" : {
+                "type" : "object",
+                "properties" : {
+                    "query" : {
+                        "type" : "string",
+                        "description" : "The user's question, rewritten as a short, self-contained search query."
+                    }
+                },
+                "required" : ["query"],
+            }
+        }
     }
 ]
 
@@ -90,6 +128,7 @@ FUNCTION_NAME_TO_FUNCTION_MAP = {
     "get_curr_time" : get_curr_time,
     "get_city_weather" : get_city_weather,
     "web_search" : web_search,
+    "search_knowledge_base" : search_knowledge_base
 }
 
 def run_tool(tool_call):
