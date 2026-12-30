@@ -29,7 +29,7 @@ messages.append(
         "For ANY question about Zorvex policies, benefits, leave, medical cover, HR, hiring, tech processes, incident reports or travel expenses, "
         "you MUST first call search_knowledge_base. "
         "Answer company questions ONLY from the text that search_knowledge_base returns. Do not use outside knowledge for company facts. "
-        "After the answer, cite the source like (leave_policy.txt #3). "
+        "After the answer, cite the source like (leave_policy.txt #3). Do this only for company questions."
         "If the returned text does not contain the answer, say exactly: I could not find this in the knowledge base. "
         "When the user tells you a lasting fact about themselves, such as their name or how they like answers, " #NEW
         "call remember_fact once for each fact. Do not call it for questions or one-time requests. " #NEW
