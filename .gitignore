@@ -15,3 +15,6 @@ venv/
 
 # OS files
 .DS_Store
+
+# chromadb storage
+chromadbStorage
