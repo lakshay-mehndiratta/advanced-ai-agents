@@ -1,8 +1,7 @@
 import os
-import numpy
-import json
 from openai import OpenAI
 
+import chromadb
 from dotenv import load_dotenv
 load_dotenv()
 
@@ -13,140 +12,121 @@ client = OpenAI(
 
 EMBED_MODEL = os.getenv("EMBED_MODEL")
 KB_FOLDER = os.getenv("KB_FOLDER")
-VECTOR_STORE_FILE = os.getenv("VECTOR_STORE_FILE")
 
 # Get the embedding for a given text using the specified embedding model
-def get_embedding(chunks):
-    chunks_text = [chunk["text"] for chunk in chunks]
-
+def get_embedding(text):
     response = client.embeddings.create(
         model = EMBED_MODEL,
-        input = chunks_text
+        input = text
     )
 
-    for i, chunk in enumerate(chunks):
-        chunk["embedding"] = response.data[i].embedding
+    return response.data[0].embedding
 
-    return chunks
-
-# Get the cosine similarity between two vectors
-def cosine_similarity(A, B):
-    dot_product = numpy.dot(A, B)
-    norm_a = numpy.linalg.norm(A)
-    norm_b = numpy.linalg.norm(B)
-
-    if norm_a == 0 or norm_b == 0:
-        return 0.0
-
-    return dot_product / (norm_a * norm_b)
-
-# load the documents from the knowledge base folder
-def load_documents(folder = KB_FOLDER):
+def load_documents():
     documents = []
 
-    for filename in sorted(os.listdir(folder)):
-        if not filename.endswith(".txt"):
-            continue
+    for filename in os.listdir(KB_FOLDER):
+        if filename.endswith(".txt"):
+            filepath = os.path.join(KB_FOLDER, filename)
+            with open(filepath, "r", encoding="utf-8") as f:
+                content = f.read()
 
-        path = os.path.join(folder, filename)
-        with open(path, "r", encoding = "utf-8") as f:
             documents.append({
                 "source" : filename,
-                "text" : f.read()
+                "content" : content
             })
 
     return documents
 
 # Create chunks from a single document/file. Chunking Strategy: One Section = One Chunk
 def chunk_document(document):
-    curr_doc_chunks = []
-    chunk_id = 0
+    source = document["source"]
+    chunk_id = "0"
+    content = document["content"]
 
-    for part in document["text"].split("\n\n"):
-        part = part.strip()
-        if part:
-            curr_doc_chunks.append(
-                {
-                    "source" : document["source"],
-                    "chunk_id" : chunk_id,
-                    "text" : part,
-                }
-            )
+    chunks = []
 
-            chunk_id += 1
+    for section in content.split("\n\n"):
+        section = section.strip()
+        if section:
+            chunks.append({
+                "id" : source + "_" + chunk_id,
+                "content" : section
+            })
 
-    return curr_doc_chunks
+            chunk_id = str(int(chunk_id) + 1)
+
+    return chunks
 
 # Create chunks from the documents in the knowledge base
 def create_chunks():
     documents = load_documents()
+
     chunks = []
-
     for document in documents:
-        chunks.extend(chunk_document(document))
+        document_chunks = chunk_document(document)
+        chunks.extend(document_chunks)
 
     return chunks
 
-# Save the chunks and their embeddings to a vector store file
-def save_vector_store(chunks):
-    data = {
-        "embed_model_used" : EMBED_MODEL,
-        "chunks" : chunks
-    }
-
-    with open(VECTOR_STORE_FILE, "w", encoding = "utf-8") as f:
-        json.dump(data, f, ensure_ascii = False, indent = 4)
-
-# load the documents from the vector store file
-def load_vector_store():
-    with open(VECTOR_STORE_FILE, "r", encoding="utf-8") as f:
-        data = json.load(f)
-
-    if data["embed_model_used"] != EMBED_MODEL:
-        print("Embedding model mismatch! Regenerating embeddings.")
-        return None
-
-    return data["chunks"]
-
-def load_chunks():
-    if os.path.exists(VECTOR_STORE_FILE):
-        chunks = load_vector_store()
-
-        if chunks is not None:
-            print(f"Loaded {len(chunks)} chunks from the {VECTOR_STORE_FILE}.")
-        else:
-            chunks = create_chunks()
-            chunks = get_embedding(chunks)
-            save_vector_store(chunks)
-
-            print("Regenerated embeddings and updated the vector store.")
-
-    else:
-        chunks = create_chunks()
-        chunks = get_embedding(chunks)
-        save_vector_store(chunks)
-
-        print(f"Created and embedded {len(chunks)} chunks and saved to {VECTOR_STORE_FILE}.")
-
-    return chunks
-
-chunks = load_chunks()
-
-def search(query, top_k = 3):
-    query_embedding = get_embedding([{"text": query}])[0]["embedding"]
-
-    results = []
+def add_embeddings(chunks):
+    # Extract IDs and contents from the chunks
     for chunk in chunks:
-        score = cosine_similarity(query_embedding, chunk["embedding"])
-        results.append(
-            {
-                "score" : float(score),
-                "source": chunk["source"],
-                "chunk_id": chunk["chunk_id"],
-                "text": chunk["text"],
-                "size": len(chunk["text"])
-            }
-        )
+        chunk["embedding"] = get_embedding(chunk["content"])
 
-    results.sort(key=lambda rec: rec["score"], reverse=True)
-    return results[:top_k]
+    return chunks
+
+chunks = create_chunks()
+chunks = add_embeddings(chunks)
+
+ids = []
+chunk_contents = []
+chunk_embeddings = []
+for chunk in chunks:
+    ids.append(chunk["id"])
+    chunk_contents.append(chunk["content"])
+    chunk_embeddings.append(chunk["embedding"])
+
+# Get embeddings for each chunk and store them in the vector database
+chroma = chromadb.PersistentClient()
+
+chroma_collection = chroma.get_or_create_collection(
+    name = "zorvex_technology",
+    configuration = {
+        "hnsw": {
+            "space" : "cosine",
+        }
+    }
+)
+
+chroma_collection.upsert(
+    ids=ids,
+    documents=chunk_contents,
+    embeddings=chunk_embeddings
+)
+
+def search(query):
+    query_embedding = get_embedding(query)
+
+    results = chroma_collection.query(
+        query_embeddings=[query_embedding],
+        n_results=3
+    )
+
+    formatted_results = []
+
+    for chunk_id, document, distance in zip(
+        results["ids"][0],
+        results["documents"][0],
+        results["distances"][0]
+    ):
+        source, chunk_number = chunk_id.rsplit("_", 1)
+
+        formatted_results.append({
+            "source": source,
+            "chunk_id": chunk_number,
+            "text": document,
+            "score": 1 - distance
+        })
+
+    return formatted_results

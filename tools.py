@@ -41,7 +41,7 @@ def web_search(query):
     return results
 
 def search_knowledge_base(query):
-    results = search(query, 2)
+    results = search(query)
 
     log(f"📚 Knowledge Base Search: '{query}':")
     for r in results:
